@@ -1,9 +1,6 @@
 package app.theremintrainer.audio
 
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioDeviceInfo
-import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.util.Log
@@ -49,15 +46,12 @@ class TonePlayer(context: Context) {
     private fun run() {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO)
         val track = try {
-            buildTrack()
+            buildSpeakerTrack(audioManager, SAMPLE_RATE, BLOCK)
         } catch (e: Exception) {
             Log.e(TAG, "Could not create AudioTrack", e)
             synchronized(lock) { thread = null }
             return
         }
-        audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
-            ?.let { track.setPreferredDevice(it) }
 
         val block = FloatArray(BLOCK)
         // Fades run at the rate that takes full scale to silence in FADE_SECONDS.
@@ -94,30 +88,6 @@ class TonePlayer(context: Context) {
             runCatching { track.stop() }
             track.release()
         }
-    }
-
-    private fun buildTrack(): AudioTrack {
-        val minBuffer = AudioTrack.getMinBufferSize(
-            SAMPLE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT
-        )
-        return AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build()
-            )
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                    .setSampleRate(SAMPLE_RATE)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                    .build()
-            )
-            .setBufferSizeInBytes(maxOf(minBuffer, BLOCK * 4 * 4))
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
-            .build()
     }
 
     companion object {

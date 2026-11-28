@@ -3,6 +3,7 @@ package app.theremintrainer
 import android.content.Context
 import android.os.SystemClock
 import app.theremintrainer.audio.AudioInput
+import app.theremintrainer.audio.MetronomePlayer
 import app.theremintrainer.audio.TonePlayer
 import app.theremintrainer.pitch.NoteMath
 import app.theremintrainer.pitch.NoteTracker
@@ -33,16 +34,29 @@ data class UiState(
     /** Note being generated in tone mode, or null when tone mode is off. */
     val toneNote: Int? = null,
     val settings: Settings = Settings(),
+    val metronomeOn: Boolean = false,
+    val bpm: Int = MetronomePlayer.DEFAULT_BPM,
+    /** Counts up on every metronome beat; drives the beat light. */
+    val beat: Long = 0,
 )
 
 /** Connects audio in, pitch tracking, the octave view and the tone generator. */
 class TrainerEngine(context: Context, private val store: SettingsStore) {
-    private val _state = MutableStateFlow(UiState(settings = store.load()))
+    private val _state = MutableStateFlow(
+        UiState(
+            settings = store.load(),
+            bpm = store.loadBpm(MetronomePlayer.DEFAULT_BPM, MetronomePlayer.MIN_BPM..MetronomePlayer.MAX_BPM),
+        )
+    )
     val state: StateFlow<UiState> = _state
 
     private val tracker = NoteTracker()
     private val scroller = OctaveScroller()
     private val tone = TonePlayer(context)
+    private val metronome = MetronomePlayer(context).apply {
+        bpm = _state.value.bpm
+        onBeat = { n -> _state.update { it.copy(beat = n) } }
+    }
 
     @Volatile private var detector: YinPitchDetector? = null
     @Volatile private var toneNote: Int? = null
@@ -68,6 +82,23 @@ class TrainerEngine(context: Context, private val store: SettingsStore) {
     fun stop() {
         input.stop()
         setTone(null)
+        setMetronome(false)
+    }
+
+    fun toggleMetronome() = setMetronome(!metronome.isRunning)
+
+    private fun setMetronome(on: Boolean) {
+        if (on) metronome.start() else metronome.stop()
+        _state.update { it.copy(metronomeOn = on) }
+    }
+
+    /** Nudges the tempo by [delta] BPM and remembers it for next time. */
+    fun changeBpm(delta: Int) {
+        val bpm = (_state.value.bpm + delta).coerceIn(MetronomePlayer.MIN_BPM, MetronomePlayer.MAX_BPM)
+        if (bpm == _state.value.bpm) return
+        metronome.bpm = bpm
+        store.saveBpm(bpm)
+        _state.update { it.copy(bpm = bpm) }
     }
 
     fun setPermissionGranted(granted: Boolean) {

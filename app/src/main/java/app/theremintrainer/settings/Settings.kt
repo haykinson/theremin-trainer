@@ -59,7 +59,15 @@ class SettingsStore(context: Context) {
             .apply()
     }
 
+    /** Metronome tempo is kept apart from [Settings] so "Reset to defaults" leaves it alone. */
+    fun loadBpm(default: Int, range: IntRange): Int = prefs.getInt(KEY_BPM, default).coerceIn(range)
+
+    fun saveBpm(bpm: Int) {
+        prefs.edit().putInt(KEY_BPM, bpm).apply()
+    }
+
     private companion object {
+        const val KEY_BPM = "metronome_bpm"
         const val KEY_A4 = "a4_hz"
         const val KEY_HOLD = "hold_ms"
         const val KEY_RECENTER = "recenter_seconds"

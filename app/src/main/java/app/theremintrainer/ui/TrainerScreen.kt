@@ -60,6 +60,8 @@ fun TrainerScreen(
     onKeyTap: (Int) -> Unit,
     onSettingsChange: (Settings) -> Unit,
     onSnapBack: () -> Unit,
+    onToggleMetronome: () -> Unit,
+    onChangeBpm: (Int) -> Unit,
     onRequestPermission: () -> Unit,
 ) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -87,7 +89,17 @@ fun TrainerScreen(
                 NoteDisplay(state)
                 // Always laid out (invisible when off) so the big note never shifts sideways.
                 ToneBox(state.toneNote, if (state.silent) null else state.note)
-                CentsMeter(state, Modifier.widthIn(max = 420.dp).weight(1f, fill = false))
+                Column(Modifier.widthIn(max = 420.dp).weight(1f, fill = false)) {
+                    CentsMeter(state, Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(16.dp))
+                    MetronomeBar(
+                        on = state.metronomeOn,
+                        bpm = state.bpm,
+                        beat = state.beat,
+                        onToggle = onToggleMetronome,
+                        onChangeBpm = onChangeBpm,
+                    )
+                }
             }
             Piano(
                 midi = state.midi,

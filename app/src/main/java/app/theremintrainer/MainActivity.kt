@@ -49,6 +49,8 @@ class MainActivity : ComponentActivity() {
                 onKeyTap = viewModel.engine::onKeyTap,
                 onSettingsChange = viewModel.engine::updateSettings,
                 onSnapBack = viewModel.engine::snapBackView,
+                onToggleMetronome = viewModel.engine::toggleMetronome,
+                onChangeBpm = viewModel.engine::changeBpm,
                 onRequestPermission = { requestMic.launch(Manifest.permission.RECORD_AUDIO) },
             )
         }
