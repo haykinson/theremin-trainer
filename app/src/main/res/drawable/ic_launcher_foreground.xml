@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A sine wave over three piano keys. Drawn inside the 66dp adaptive-icon safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#E6E7EA"
+        android:pathData="M32,60h13v18h-13z M47,60h13v18h-13z M62,60h13v18h-13z" />
+    <path
+        android:fillColor="#22252B"
+        android:pathData="M42,60h8v11h-8z M57,60h8v11h-8z" />
+    <path
+        android:strokeColor="#4CC38A"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M30,44 C36,30 42,30 48,44 C54,58 60,58 66,44 C70,35 74,33 78,38" />
+</vector>
