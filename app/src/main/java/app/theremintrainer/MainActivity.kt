@@ -16,10 +16,11 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.theremintrainer.settings.SettingsStore
 import app.theremintrainer.ui.TrainerScreen
 
 class TrainerViewModel(app: Application) : AndroidViewModel(app) {
-    val engine = TrainerEngine(app)
+    val engine = TrainerEngine(app, SettingsStore(app))
 
     override fun onCleared() {
         engine.stop()
@@ -46,6 +47,7 @@ class MainActivity : ComponentActivity() {
             TrainerScreen(
                 state = state,
                 onKeyTap = viewModel.engine::onKeyTap,
+                onSettingsChange = viewModel.engine::updateSettings,
                 onRequestPermission = { requestMic.launch(Manifest.permission.RECORD_AUDIO) },
             )
         }

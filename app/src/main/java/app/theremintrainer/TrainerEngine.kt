@@ -8,6 +8,9 @@ import app.theremintrainer.pitch.NoteMath
 import app.theremintrainer.pitch.NoteTracker
 import app.theremintrainer.pitch.OctaveScroller
 import app.theremintrainer.pitch.YinPitchDetector
+import app.theremintrainer.settings.InputMode
+import app.theremintrainer.settings.Settings
+import app.theremintrainer.settings.SettingsStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -29,11 +32,12 @@ data class UiState(
     val centerOctave: Int = 4,
     /** Note being generated in tone mode, or null when tone mode is off. */
     val toneNote: Int? = null,
+    val settings: Settings = Settings(),
 )
 
 /** Connects audio in, pitch tracking, the octave view and the tone generator. */
-class TrainerEngine(context: Context) {
-    private val _state = MutableStateFlow(UiState())
+class TrainerEngine(context: Context, private val store: SettingsStore) {
+    private val _state = MutableStateFlow(UiState(settings = store.load()))
     val state: StateFlow<UiState> = _state
 
     private val tracker = NoteTracker()
@@ -42,6 +46,7 @@ class TrainerEngine(context: Context) {
 
     @Volatile private var detector: YinPitchDetector? = null
     @Volatile private var toneNote: Int? = null
+    @Volatile private var a4Hz = NoteMath.A4_HZ
 
     private val input = AudioInput(
         context = context,
@@ -50,6 +55,10 @@ class TrainerEngine(context: Context) {
         onWindow = ::onWindow,
         onSourceChanged = ::onSourceChanged,
     )
+
+    init {
+        apply(_state.value.settings)
+    }
 
     fun start() {
         _state.update { it.copy(permissionGranted = true) }
@@ -65,6 +74,32 @@ class TrainerEngine(context: Context) {
         _state.update { it.copy(permissionGranted = granted) }
     }
 
+    /** Applies and saves new settings. Main thread only. */
+    fun updateSettings(settings: Settings) {
+        if (settings == _state.value.settings) return
+        store.save(settings)
+        apply(settings)
+        _state.update { it.copy(settings = settings) }
+    }
+
+    private fun apply(s: Settings) {
+        val newA4 = s.a4Hz.toDouble()
+        synchronized(tracker) {
+            tracker.holdMs = s.holdMs.toLong()
+            if (tracker.a4Hz != newA4) {
+                tracker.a4Hz = newA4
+                tracker.reset()
+            }
+        }
+        scroller.holdMs = s.recenterSeconds * 1000L
+        tone.volume = s.toneVolumePercent / 100f
+        input.allowUsb = s.inputMode == InputMode.AUTO
+        if (a4Hz != newA4) {
+            a4Hz = newA4
+            toneNote?.let { tone.play(NoteMath.midiToHz(it.toDouble(), newA4)) }
+        }
+    }
+
     /** Tapping the playing key stops tone mode; tapping any other key starts or changes it. */
     fun onKeyTap(note: Int) {
         setTone(if (toneNote == note) null else note)
@@ -72,7 +107,7 @@ class TrainerEngine(context: Context) {
 
     private fun setTone(note: Int?) {
         toneNote = note
-        if (note == null) tone.stop() else tone.play(NoteMath.midiToHz(note.toDouble()))
+        if (note == null) tone.stop() else tone.play(NoteMath.midiToHz(note.toDouble(), a4Hz))
         _state.update { it.copy(toneNote = note) }
     }
 

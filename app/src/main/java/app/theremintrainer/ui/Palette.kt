@@ -34,12 +34,12 @@ object Palette {
     val keyLabel = Color(0xFF7A8087)
     val marker = Color(0xFFEF5F5F)
 
-    /** Needle color: green within ±10¢, amber within ±25¢, red beyond. */
-    fun forCents(cents: Double): Color {
+    /** Needle color: green within the in-tune zone, amber within 2.5× of it, red beyond. */
+    fun forCents(cents: Double, inTuneCents: Int): Color {
         val c = kotlin.math.abs(cents)
         return when {
-            c <= 10 -> inTune
-            c <= 25 -> close
+            c <= inTuneCents -> inTune
+            c <= inTuneCents * 2.5 -> close
             else -> off
         }
     }

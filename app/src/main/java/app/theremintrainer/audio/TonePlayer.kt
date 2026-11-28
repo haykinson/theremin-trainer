@@ -25,10 +25,17 @@ class TonePlayer(context: Context) {
     @Volatile private var targetGain = 0f
     private var thread: Thread? = null
 
+    /** Tone loudness, 0 to 1. Takes effect immediately if a tone is playing. */
+    @Volatile var volume = 0.5f
+        set(value) {
+            field = value.coerceIn(0f, 1f)
+            synchronized(lock) { if (targetGain > 0f) targetGain = field }
+        }
+
     fun play(hz: Double) {
         synchronized(lock) {
             frequency = hz
-            targetGain = AMPLITUDE
+            targetGain = volume
             if (thread == null) {
                 thread = Thread(::run, "tone-out").also { it.start() }
             }
@@ -53,7 +60,8 @@ class TonePlayer(context: Context) {
             ?.let { track.setPreferredDevice(it) }
 
         val block = FloatArray(BLOCK)
-        val gainStep = AMPLITUDE / (FADE_SECONDS * SAMPLE_RATE)
+        // Fades run at the rate that takes full scale to silence in FADE_SECONDS.
+        val gainStep = 1f / (FADE_SECONDS * SAMPLE_RATE)
         var phase = 0.0
         var gain = 0f
         try {
@@ -116,7 +124,6 @@ class TonePlayer(context: Context) {
         private const val TAG = "TonePlayer"
         private const val SAMPLE_RATE = 48_000
         private const val BLOCK = 256
-        private const val AMPLITUDE = 0.5f
         private const val FADE_SECONDS = 0.02f
     }
 }

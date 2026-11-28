@@ -10,7 +10,7 @@ package app.theremintrainer.pitch
  * is cleared.
  */
 class OctaveScroller(
-    private val holdMs: Long = 10_000,
+    @Volatile var holdMs: Long = 10_000,
     private val minCenter: Int = 3,
     private val maxCenter: Int = 5,
     initialCenter: Int = 4,

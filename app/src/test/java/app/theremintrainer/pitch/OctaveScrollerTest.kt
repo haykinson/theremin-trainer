@@ -59,6 +59,13 @@ class OctaveScrollerTest {
     }
 
     @Test
+    fun shorterRecenterDelay() {
+        val s = OctaveScroller(holdMs = 3_000)
+        s.run(0, 3_100, note = 76)
+        assertEquals(5, s.center)
+    }
+
+    @Test
     fun clampsToKeyboardRange() {
         val s = OctaveScroller()
         s.run(0, 10_100, note = 40) // E2

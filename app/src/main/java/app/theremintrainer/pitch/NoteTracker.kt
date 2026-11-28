@@ -12,7 +12,9 @@ import kotlin.math.roundToInt
  *   old note. Vibrato and small wobbles therefore never make the label flicker.
  */
 class NoteTracker(
-    private val holdMs: Long = 250,
+    var holdMs: Long = 250,
+    /** Reference pitch for A4. Call [reset] after changing it. */
+    var a4Hz: Double = NoteMath.A4_HZ,
     private val switchMargin: Double = 0.6,
     private val silenceMs: Long = 150,
     private val smoothing: Double = 0.5,
@@ -59,7 +61,7 @@ class NoteTracker(
         }
 
         lastVoicedT = timeMs
-        val raw = NoteMath.hzToMidi(hz)
+        val raw = NoteMath.hzToMidi(hz, a4Hz)
 
         // Median of the last three readings removes single-frame glitches.
         recent[recentNext] = raw

@@ -66,6 +66,28 @@ class NoteTrackerTest {
     }
 
     @Test
+    fun customA4ShiftsTheReference() {
+        val tracker = NoteTracker(a4Hz = 442.0)
+        var t = 0L
+        var r: NoteTracker.Reading? = null
+        while (t < 500) {
+            r = tracker.update(t, 442.0)
+            t += step
+        }
+        assertEquals(69, r!!.note)
+        assertEquals(0.0, r.cents!!, 0.5)
+    }
+
+    @Test
+    fun customHoldTimeIsRespected() {
+        val tracker = NoteTracker(holdMs = 500)
+        val (_, at400) = tracker.feed(0, 400) { 69.0 }
+        assertNull(at400.note)
+        val (_, at550) = tracker.feed(400, 150) { 69.0 }
+        assertEquals(69, at550.note)
+    }
+
+    @Test
     fun silenceKeepsLastNoteButMarksSilent() {
         val tracker = NoteTracker()
         val (t, _) = tracker.feed(0, 400) { 64.0 }

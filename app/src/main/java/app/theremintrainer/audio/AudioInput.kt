@@ -41,6 +41,14 @@ class AudioInput(
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = reselect()
     }
 
+    /** When false, the phone mic is used even if a USB interface is plugged in. Main thread only. */
+    var allowUsb = true
+        set(value) {
+            if (field == value) return
+            field = value
+            reselect()
+        }
+
     /** Must be called on the main thread, with RECORD_AUDIO already granted. */
     fun start() {
         if (running) return
@@ -68,7 +76,7 @@ class AudioInput(
 
     private fun pickDevice(): AudioDeviceInfo? {
         val inputs = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
-        return inputs.firstOrNull { it.type in USB_TYPES }
+        return inputs.firstOrNull { allowUsb && it.type in USB_TYPES }
             ?: inputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
     }
 

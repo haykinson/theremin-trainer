@@ -30,6 +30,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import app.theremintrainer.settings.Settings
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -47,20 +53,26 @@ import kotlin.math.roundToInt
 fun TrainerScreen(
     state: UiState,
     onKeyTap: (Int) -> Unit,
+    onSettingsChange: (Settings) -> Unit,
     onRequestPermission: () -> Unit,
 ) {
+    var showSettings by rememberSaveable { mutableStateOf(false) }
     Box(
         Modifier
             .fillMaxSize()
             .background(Palette.background)
-            .windowInsetsPadding(WindowInsets.displayCutout)
     ) {
         if (!state.permissionGranted) {
             PermissionPrompt(onRequestPermission)
             return@Box
         }
-        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 10.dp)) {
-            TopBar(state)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.displayCutout)
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+        ) {
+            TopBar(state, onOpenSettings = { showSettings = true })
             Row(
                 Modifier.fillMaxWidth().weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
@@ -81,11 +93,18 @@ fun TrainerScreen(
                 modifier = Modifier.fillMaxWidth().weight(0.8f).padding(bottom = 4.dp),
             )
         }
+        if (showSettings) {
+            SettingsPanel(
+                settings = state.settings,
+                onChange = onSettingsChange,
+                onClose = { showSettings = false },
+            )
+        }
     }
 }
 
 @Composable
-private fun TopBar(state: UiState) {
+private fun TopBar(state: UiState, onOpenSettings: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(32.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -104,7 +123,16 @@ private fun TopBar(state: UiState) {
             }
             Chip("Octave locked · tap the purple key to stop", Palette.tone, Palette.toneBg)
         }
-        Text("A4 = 440 Hz", color = Palette.textSecondary, fontSize = 13.sp)
+        Text(
+            "A4 = ${state.settings.a4Hz} Hz  ·  Settings",
+            color = Palette.textPrimary,
+            fontSize = 13.sp,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onOpenSettings)
+                .border(1.dp, Palette.border, RoundedCornerShape(8.dp))
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+        )
     }
 }
 
@@ -212,6 +240,7 @@ private fun CentsMeter(state: UiState, modifier: Modifier) {
         spring(stiffness = Spring.StiffnessHigh),
         label = "needle",
     )
+    val inTune = state.settings.inTuneCents
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             val rounded = cents?.roundToInt() ?: 0
@@ -221,12 +250,12 @@ private fun CentsMeter(state: UiState, modifier: Modifier) {
                     rounded < 0 -> "−${-rounded}¢"
                     else -> "±0¢"
                 },
-                color = if (active) Palette.forCents(cents) else Palette.textMuted,
+                color = if (active) Palette.forCents(cents, inTune) else Palette.textMuted,
                 fontSize = 30.sp,
                 fontWeight = FontWeight.Medium,
             )
             Spacer(Modifier.weight(1f))
-            val hz = state.midi?.takeIf { active }?.let { NoteMath.midiToHz(it) }
+            val hz = state.midi?.takeIf { active }?.let { NoteMath.midiToHz(it, state.settings.a4Hz.toDouble()) }
             Text(
                 hz?.let { "%.1f Hz".format(it) } ?: "no signal",
                 color = Palette.textSecondary,
@@ -237,10 +266,12 @@ private fun CentsMeter(state: UiState, modifier: Modifier) {
         Canvas(Modifier.fillMaxWidth().height(36.dp)) {
             val r = CornerRadius(8.dp.toPx())
             drawRoundRect(Palette.surface, cornerRadius = r)
+            // ±50¢ spans the full width, so the ±inTune zone is inTune/50 of it.
+            val zone = size.width * inTune / 50f
             drawRect(
                 Palette.inTuneBg,
-                topLeft = Offset(size.width * 0.4f, 0f),
-                size = Size(size.width * 0.2f, size.height),
+                topLeft = Offset((size.width - zone) / 2, 0f),
+                size = Size(zone, size.height),
             )
             val mid = size.width / 2
             drawRect(
@@ -252,7 +283,7 @@ private fun CentsMeter(state: UiState, modifier: Modifier) {
                 val x = mid + needle / 50f * mid
                 val w = 8.dp.toPx()
                 drawRoundRect(
-                    Palette.forCents(cents),
+                    Palette.forCents(cents, inTune),
                     topLeft = Offset(x - w / 2, 3.dp.toPx()),
                     size = Size(w, size.height - 6.dp.toPx()),
                     cornerRadius = CornerRadius(w / 2),
