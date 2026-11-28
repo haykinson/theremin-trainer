@@ -2,7 +2,7 @@
 
 An Android app for practicing the theremin. Set the phone up in landscape where you can see it while you play. It shows the note you're playing, how sharp or flat you are, and where that note sits on a piano keyboard.
 
-![Theremin Trainer reading C♯4, 6 cents flat, from an iRig USB interface](docs/screenshot.png)
+![Theremin Trainer reading C6, 14 cents flat, with the keyboard centered on C4–B6 and the metronome controls below the cents meter](docs/screenshot.png)
 
 ## Features
 
