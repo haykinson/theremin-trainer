@@ -36,6 +36,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import app.theremintrainer.settings.Settings
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.BaselineShift
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -54,6 +59,7 @@ fun TrainerScreen(
     state: UiState,
     onKeyTap: (Int) -> Unit,
     onSettingsChange: (Settings) -> Unit,
+    onSnapBack: () -> Unit,
     onRequestPermission: () -> Unit,
 ) {
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -90,6 +96,8 @@ fun TrainerScreen(
                 silent = state.silent,
                 centerOctave = state.centerOctave,
                 onKeyTap = onKeyTap,
+                snapBackMs = state.settings.recenterSeconds * 1000L,
+                onSnapBack = onSnapBack,
                 modifier = Modifier.fillMaxWidth().weight(0.8f).padding(bottom = 4.dp),
             )
         }
@@ -179,7 +187,7 @@ private fun NoteDisplay(state: UiState) {
         verticalAlignment = Alignment.Bottom,
     ) {
         Text(
-            text = note?.let { NoteMath.name(it) } ?: "Play a note",
+            text = note?.let { noteName(it) } ?: AnnotatedString("Play a note"),
             color = color,
             fontSize = if (note == null) 26.sp else 128.sp,
             fontWeight = FontWeight.Medium,
@@ -193,6 +201,17 @@ private fun NoteDisplay(state: UiState) {
                 fontSize = 44.sp,
                 modifier = Modifier.padding(start = 2.dp, bottom = 18.dp),
             )
+        }
+    }
+}
+
+/** Note letter with a smaller, raised sharp sign, as in printed music. */
+private fun noteName(midi: Int): AnnotatedString = buildAnnotatedString {
+    val name = NoteMath.name(midi)
+    append(name.take(1))
+    if (name.length > 1) {
+        withStyle(SpanStyle(fontSize = 64.sp, baselineShift = BaselineShift(0.55f))) {
+            append(name.drop(1))
         }
     }
 }
@@ -245,7 +264,10 @@ private fun CentsMeter(state: UiState, modifier: Modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             val rounded = cents?.roundToInt() ?: 0
             Text(
+                // Beyond ±50¢ the label hasn't caught up with a jump yet; say so, not "−936¢".
                 text = if (!active) "—" else when {
+                    rounded > 50 -> "> +50¢"
+                    rounded < -50 -> "< −50¢"
                     rounded > 0 -> "+$rounded¢"
                     rounded < 0 -> "−${-rounded}¢"
                     else -> "±0¢"

@@ -100,6 +100,23 @@ class TrainerEngine(context: Context, private val store: SettingsStore) {
         }
     }
 
+    /**
+     * Called when a manually scrolled keyboard times out. In tone mode the view centers on
+     * the tone's octave. Otherwise it returns to the automatic view, or to the recognized
+     * note's octave if that view wouldn't show the note.
+     */
+    fun snapBackView() {
+        val tone = toneNote
+        val note = _state.value.note
+        val target = when {
+            tone != null -> NoteMath.octave(tone)
+            note != null && !scroller.isVisible(note) -> NoteMath.octave(note)
+            else -> null
+        }
+        if (target != null) scroller.setCenter(target)
+        _state.update { it.copy(centerOctave = scroller.center) }
+    }
+
     /** Tapping the playing key stops tone mode; tapping any other key starts or changes it. */
     fun onKeyTap(note: Int) {
         setTone(if (toneNote == note) null else note)

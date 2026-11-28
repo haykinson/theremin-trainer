@@ -1,8 +1,17 @@
 package app.theremintrainer.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.runtime.Composable
@@ -32,6 +41,8 @@ import kotlin.math.roundToInt
 const val PIANO_LOW = 36
 const val PIANO_HIGH = 95
 private const val VISIBLE_WHITES = 21
+private const val TOTAL_WHITES = 35
+private const val MAX_VIEW_START = (TOTAL_WHITES - VISIBLE_WHITES).toFloat()
 private const val BLACK_WIDTH = 0.6f
 private const val BLACK_HEIGHT = 0.62f
 
@@ -71,25 +82,60 @@ fun Piano(
     silent: Boolean,
     centerOctave: Int,
     onKeyTap: (Int) -> Unit,
+    /** How long after the last touch a manually scrolled keyboard returns. */
+    snapBackMs: Long,
+    onSnapBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val viewStart by animateFloatAsState(
-        targetValue = viewStartFor(centerOctave),
-        animationSpec = tween(700, easing = FastOutSlowInEasing),
-        label = "octave-scroll",
-    )
-    val currentStart by rememberUpdatedState(viewStart)
+    // Left edge of the view, in white keys from C2. Animated for automatic moves,
+    // set directly while you drag.
+    val view = remember { Animatable(viewStartFor(centerOctave)) }
+    var manual by remember { mutableStateOf(false) }
+    var lastTouch by remember { mutableLongStateOf(0L) }
+    val scope = rememberCoroutineScope()
     val currentOnTap by rememberUpdatedState(onKeyTap)
+    val currentOnSnapBack by rememberUpdatedState(onSnapBack)
     val textMeasurer = rememberTextMeasurer()
 
-    Canvas(
-        modifier.clipToBounds().pointerInput(Unit) {
-            detectTapGestures { pos ->
-                val top = MARKER_SPACE.toPx()
-                keyAt(pos, size.width.toFloat(), size.height - top, top, currentStart)
-                    ?.let(currentOnTap)
-            }
+    LaunchedEffect(centerOctave, manual) {
+        if (!manual) view.animateTo(viewStartFor(centerOctave), tween(700, easing = FastOutSlowInEasing))
+    }
+    // Every touch restarts this; once it runs out, hand the view back.
+    LaunchedEffect(manual, lastTouch, snapBackMs) {
+        if (manual) {
+            delay(snapBackMs)
+            currentOnSnapBack()
+            manual = false
         }
+    }
+    val viewStart = view.value
+
+    Canvas(
+        modifier
+            .clipToBounds()
+            .pointerInput(Unit) {
+                detectTapGestures { pos ->
+                    if (manual) lastTouch = System.nanoTime()
+                    val top = MARKER_SPACE.toPx()
+                    keyAt(pos, size.width.toFloat(), size.height - top, top, view.value)
+                        ?.let(currentOnTap)
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = {
+                        manual = true
+                        lastTouch = System.nanoTime()
+                    },
+                    onDragEnd = { lastTouch = System.nanoTime() },
+                ) { change, dx ->
+                    change.consume()
+                    val keyWidth = size.width.toFloat() / VISIBLE_WHITES
+                    val next = (view.value - dx / keyWidth).coerceIn(0f, MAX_VIEW_START)
+                    scope.launch { view.snapTo(next) }
+                    lastTouch = System.nanoTime()
+                }
+            }
     ) {
         val top = MARKER_SPACE.toPx()
         val keyHeight = size.height - top

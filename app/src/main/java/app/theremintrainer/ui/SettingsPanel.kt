@@ -97,8 +97,8 @@ fun SettingsPanel(
                         step = 50,
                     ) { onChange(settings.copy(holdMs = it)) }
                     SliderSetting(
-                        label = "Octave recenter delay",
-                        hint = "Time in another octave before the keyboard moves",
+                        label = "Keyboard recenter delay",
+                        hint = "Before the keyboard follows you, or returns after scrolling",
                         valueText = "${settings.recenterSeconds} s",
                         value = settings.recenterSeconds,
                         range = Settings.RECENTER_RANGE,
